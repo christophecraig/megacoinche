@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"github.com/christophecraig/megacoinche/backend/internal/handlers"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
+	"github.com/joho/godotenv"
 )
 
 var upgrader = websocket.Upgrader{
@@ -19,12 +21,17 @@ var upgrader = websocket.Upgrader{
 }
 
 func main() {
-	// Initialize database
-	dsn := os.Getenv("DATABASE_URL")
-	if dsn == "" {
-		// Default for development
-		dsn = "host=localhost user=megacoinche password=secret dbname=megacoinche port=5432 sslmode=disable"
-	}
+	err := godotenv.Load()
+	if err != nil {
+		log.Fatal("Error loading .env file")
+	} // Initialize database
+	dbHost := os.Getenv("DB_HOST")
+	dbUser := os.Getenv("DB_USER")
+	dbPassword := os.Getenv("DB_PASSWORD")
+	dbName := os.Getenv("DB_NAME")
+	dbPort := os.Getenv("DB_PORT")
+	dbSslMode := os.Getenv("SSLMODE")
+	dsn := fmt.Sprintf("host=%s user=%s password=%s dbname=%s port=%s sslmode=%s", dbHost, dbUser, dbPassword, dbName, dbPort, dbSslMode)
 	database.ConnectDB(dsn)
 
 	// Initialize services
@@ -48,7 +55,7 @@ func main() {
 	// Health check endpoint
 	r.GET("/health", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
-			"status": "OK",
+			"status":  "OK",
 			"service": "megacoinche-backend",
 		})
 	})
@@ -78,7 +85,7 @@ func main() {
 			}
 
 			log.Printf("Received message: %s", message)
-			
+
 			// Echo the message back
 			err = conn.WriteMessage(messageType, message)
 			if err != nil {
