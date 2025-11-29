@@ -11,7 +11,7 @@ type Game struct {
 	Status      string    `json:"status" gorm:"not null"`   // "waiting", "in_progress", "completed"
 	MaxPlayers  int       `json:"max_players" gorm:"default:4"`
 	MinPlayers  int       `json:"min_players" gorm:"default:4"`
-	Password    string    `json:"-" gorm:"default:"`         // For private games
+	Password    string    `json:"-" gorm:"default:''"`         // For private games
 	CreatedAt   time.Time `json:"created_at"`
 	StartedAt   *time.Time `json:"started_at,omitempty"`
 	EndedAt     *time.Time `json:"ended_at,omitempty"`
@@ -52,7 +52,7 @@ type GamePlayer struct {
 	JoinedAt   time.Time `json:"joined_at"`
 	
 	// Game state tracking
-	Hand       []Card     `json:"-" gorm:"serializer:json"` // Player's current hand
+	Hand       []Card     `json:"-" gorm:"type:text;serializer:json"` // Player's current hand
 	Score      int       `json:"score"`
 	Belote     string    `json:"belote" gorm:"default:''"` // Belote announcements stored as JSON string: "[\"hearts\", \"spades\"]"
 	Announcements string `json:"announcements" gorm:"default:''"` // Stored as JSON string
@@ -76,9 +76,9 @@ type Round struct {
 	Status    string    `json:"status"` // "trump_selection", "bidding", "play", "completed"
 	TrumpSuit string    `json:"trump_suit,omitempty"`
 	Declarer  uint      `json:"declarer,omitempty"` // Player ID of the declarer
-	Contract  int       `json:"contract,omitempty"` // Contract value (e.g., 80, 90, etc.
+	Contract  int       `json:"contract,omitempty"` // Contract value (e.g., 80, 90, etc.)
 	IsCoinche *bool     `json:"is_coinche,omitempty"` // nil=not coinche, true=surcoinche, false=coinche
-	Tricks    []Trick   `json:"-" gorm:"foreignKey:RoundID"`
+	Tricks    []Trick   `json:"-" gorm:"foreignKey:RoundID;serializer:json"`
 	
 	CurrentTrickID *uint  `json:"current_trick_id,omitempty"`
 }
