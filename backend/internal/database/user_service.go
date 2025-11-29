@@ -32,7 +32,7 @@ func (s *UserService) CreateUser(user *models.User) error {
 		return err
 	}
 
-	// Create the user (password hashing will be handled by BeforeCreate hook in the model)
+	// Create the user
 	return s.DB.Create(user).Error
 }
 
@@ -67,7 +67,6 @@ func (s *UserService) DeleteUser(id uint) error {
 }
 
 // HashAndSetPassword hashes the password and sets it on the user
-// This method is useful for creating users directly without relying on the BeforeCreate hook
 func (s *UserService) HashAndSetPassword(user *models.User, password string) error {
 	hashedPassword, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
@@ -82,4 +81,3 @@ func (s *UserService) VerifyPassword(user *models.User, password string) bool {
 	err := bcrypt.CompareHashAndPassword([]byte(user.Password), []byte(password))
 	return err == nil
 }
-
