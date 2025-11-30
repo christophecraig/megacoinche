@@ -2,6 +2,8 @@ package config
 
 import (
 	"os"
+
+	"github.com/joho/godotenv"
 )
 
 // Config holds the application configuration
@@ -15,6 +17,7 @@ type Config struct {
 
 // LoadConfig loads configuration from environment variables or uses defaults
 func LoadConfig() (*Config, error) {
+	godotenv.Load()
 	return &Config{
 		Port:        getEnvOrDefault("PORT", "8080"),
 		DatabaseURL: getEnvOrDefault("DATABASE_URL", "host=localhost user=megacoinche password=secret dbname=megacoinche port=5432 sslmode=disable"),
