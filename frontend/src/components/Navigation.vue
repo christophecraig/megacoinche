@@ -1,19 +1,19 @@
 <template>
   <nav class="navbar navbar-expand-lg navbar-light bg-light">
     <div class="container">
-      <router-link class="navbar-brand" to="/">Mégacoinche</router-link>
+      <router-link class="navbar-brand" to="/">MégaCoinche</router-link>
       
       <div class="navbar-nav ms-auto">
-        <template v-if="!isAuthenticated">
-          <router-link class="nav-link" to="/">Home</router-link>
-          <router-link class="nav-link" to="/login">Login</router-link>
-          <router-link class="nav-link" to="/register">Register</router-link>
-        </template>
-        <template v-else>
+        <template v-if="authStore.isLoggedIn">
           <router-link class="nav-link" to="/">Home</router-link>
           <router-link class="nav-link" to="/lobby">Lobby</router-link>
           <router-link class="nav-link" to="/profile">Profile</router-link>
-          <a class="nav-link" href="#" @click.prevent="logout">Logout</a>
+          <a class="nav-link" href="#" @click.prevent="handleLogout">Logout</a>
+        </template>
+        <template v-else>
+          <router-link class="nav-link" to="/">Home</router-link>
+          <router-link class="nav-link" to="/login">Login</router-link>
+          <router-link class="nav-link" to="/register">Register</router-link>
         </template>
       </div>
     </div>
@@ -35,22 +35,11 @@ export default {
       authStore
     }
   },
-  computed: {
-    isAuthenticated() {
-      return this.authStore.isAuthenticated
-    }
-  },
   methods: {
-    logout() {
+    handleLogout() {
       this.authStore.logout()
       this.router.push('/')
     }
   }
 }
 </script>
-
-<style scoped>
-.navbar {
-  margin-bottom: 2rem;
-}
-</style>

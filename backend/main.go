@@ -29,8 +29,8 @@ func main() {
 	// Initialize database
 	database.ConnectDB(cfg.DatabaseURL)
 
-	// Initialize services
-	handlers.InitializeUserService(database.DB)
+	// Initialize services - pass the DB to handlers
+	handlers.SetDB(database.DB)
 
 	r := gin.Default()
 
@@ -67,7 +67,20 @@ func main() {
 	protected := r.Group("/")
 	protected.Use(middleware.JWTMiddleware())
 	{
-		// Example protected route
+		// Game routes
+		games := protected.Group("/games")
+		{
+			games.POST("/", handlers.CreateGame)           // Create a new game
+			games.GET("/:id", handlers.GetGame)            // Get specific game
+			games.GET("/", handlers.GetAvailableGames)     // Get list of available games
+			games.POST("/:id/join", handlers.JoinGame)     // Join a game
+			games.POST("/:id/start", handlers.StartGame)   // Start a game
+			games.POST("/:id/play-card", handlers.PlayCard) // Play a card
+			games.POST("/:id/bid", handlers.MakeBid)      // Make a bid in coinche
+			games.POST("/:id/declare", handlers.DeclareTrump) // Declare trump
+		}
+
+		// Profile routes
 		protected.GET("/profile", func(c *gin.Context) {
 			// Retrieve user information from context
 			userID, _ := c.Get("user_id")
@@ -83,7 +96,7 @@ func main() {
 		})
 	}
 
-	// WebSocket endpoint for game communication
+	// WebSocket endpoint for real-time game communication
 	r.GET("/ws", func(c *gin.Context) {
 		conn, err := upgrader.Upgrade(c.Writer, c.Request, nil)
 		if err != nil {

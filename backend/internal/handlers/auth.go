@@ -1,3 +1,5 @@
+// internal/handlers/auth.go
+
 package handlers
 
 import (
@@ -10,7 +12,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// UserService is used to interact with user data
+// UserService handles data for user operations
 var userService *database.UserService
 
 // InitializeUserService initializes the user service with the database connection
@@ -124,3 +126,4 @@ func LoginUser(c *gin.Context) {
 	
 	c.JSON(http.StatusOK, response)
 }
+

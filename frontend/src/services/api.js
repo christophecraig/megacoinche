@@ -1,8 +1,6 @@
 // services/api.js
 
 // Base API configuration
-// const apiUrl = import.meta.env.VITE_API_URL
-
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
 
 // Helper function to get the authorization header
@@ -121,7 +119,7 @@ const gameAPI = {
   // Get available games
   async getAvailableGames() {
     try {
-      const response = await fetch(API_BASE_URL + "/games/available", {
+      const response = await fetch(API_BASE_URL + "/games", {
         method: "GET",
         headers: {
           "Content-Type": "application/json",
@@ -134,14 +132,15 @@ const gameAPI = {
         throw new Error(errorData.message || "Failed to get available games");
       }
 
-      return await response.json();
+      const data = await response.json();
+      return data.games; // Assuming games are returned in a 'games' array
     } catch (error) {
       throw error;
     }
   },
 
   // Join a game
-  async joinGame(gameId, joinData = {}) {
+  async joinGame(gameId) {
     try {
       const response = await fetch(
         API_BASE_URL + "/games/" + gameId + "/join",
@@ -151,7 +150,7 @@ const gameAPI = {
             "Content-Type": "application/json",
             ...getAuthHeader(),
           },
-          body: JSON.stringify(joinData),
+          body: JSON.stringify({}),
         },
       );
 
@@ -242,8 +241,9 @@ const gameAPI = {
 
 // WebSocket connection
 const wsAPI = {
-  connect(wsUrl, onMessage, onError, onClose) {
+  connect(onMessage, onError, onClose) {
     const token = localStorage.getItem("token");
+    const wsUrl = process.env.VUE_APP_WS_URL || "ws://localhost:8080/ws";
     const authWsUrl = wsUrl + "?token=" + token;
 
     const ws = new WebSocket(authWsUrl);

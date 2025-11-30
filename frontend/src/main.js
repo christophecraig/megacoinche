@@ -1,4 +1,3 @@
-// main.js - Entry point for the Vue application
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import { createRouter, createWebHistory } from 'vue-router'
@@ -17,9 +16,46 @@ const routes = [
   { path: '/', component: HomeView },
   { path: '/login', component: LoginView },
   { path: '/register', component: RegisterView },
-  { path: '/lobby', component: GameLobbyView },
-  { path: '/game/:id', component: GameView, props: true },
-  { path: '/profile', component: ProfileView }
+  { 
+    path: '/lobby', 
+    component: GameLobbyView,
+    beforeEnter: (to, from, next) => {
+      // Check if user is authenticated
+      const token = localStorage.getItem('token')
+      if (!token) {
+        next('/login')
+      } else {
+        next()
+      }
+    }
+  },
+  { 
+    path: '/game/:id', 
+    component: GameView,
+    props: true,
+    beforeEnter: (to, from, next) => {
+      // Check if user is authenticated
+      const token = localStorage.getItem('token')
+      if (!token) {
+        next('/login')
+      } else {
+        next()
+      }
+    }
+  },
+  { 
+    path: '/profile', 
+    component: ProfileView,
+    beforeEnter: (to, from, next) => {
+      // Check if user is authenticated
+      const token = localStorage.getItem('token')
+      if (!token) {
+        next('/login')
+      } else {
+        next()
+      }
+    }
+  }
 ]
 
 const router = createRouter({
@@ -33,3 +69,4 @@ const pinia = createPinia()
 app.use(pinia)
 app.use(router)
 app.mount('#app')
+
