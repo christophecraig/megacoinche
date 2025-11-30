@@ -42,7 +42,7 @@ func (s *GameService) JoinGame(gameID uint, userID uint, seatNumber int) error {
 		return err
 	}
 
-	// Check if game already has 4 players
+	// Check if game is already full
 	if len(game.Players) >= 4 {
 		return errors.New("game is already full")
 	}
@@ -53,8 +53,8 @@ func (s *GameService) JoinGame(gameID uint, userID uint, seatNumber int) error {
 		UserID:     userID,
 		SeatNumber: seatNumber,
 		IsReady:    false,
-		// Determine team based on seat number (1 and 3 are team 1, 2 and 4 are team 2)
-		Team: seatNumber%2 + 1,
+		// Determine team based on seat (1 and 3 are team 1, 2 and 4 are team 2)
+		Team: (seatNumber-1)%2 + 1,
 	}
 	
 	return s.DB.Create(player).Error
@@ -67,8 +67,8 @@ func (s *GameService) StartGame(gameID uint) error {
 		return err
 	}
 
-	// Check if there are enough players
-	if len(game.Players) < game.MinPlayers {
+	// Check if there are enough players (typically 4 in belote/coinche)
+	if len(game.Players) < 4 {
 		return errors.New("not enough players to start game")
 	}
 
@@ -113,35 +113,20 @@ func (s *GameService) DealCards(gameID uint) error {
 		if err != nil {
 			return err
 		}
-		// Update the specific player's hand using their ID
+		
+		// Use a separate query to update the hand for this player
 		result := s.DB.Model(&models.GamePlayer{}).
 			Where("id = ?", game.Players[i].ID).
 			Update("hand", string(serializedHand))
 		if result.Error != nil {
 			return result.Error
 		}
-		if result.RowsAffected == 0 {
-			// If update didn't affect any rows, try to find and update the player
-			var player models.GamePlayer
-			err := s.DB.First(&player, game.Players[i].ID).Error
-			if err != nil {
-				return err
-			}
-			player.Hand = game.Players[i].Hand
-			serializedHand, err := json.Marshal(player.Hand)
-			if err != nil {
-				return err
-			}
-			if err := s.DB.Model(&player).Update("hand", string(serializedHand)).Error; err != nil {
-				return err
-			}
-		}
 	}
 
 	return nil
 }
 
-// createDeck creates a standard deck of 32 belote/coinche cards
+// createDeck creates a standard 32-card deck for belote/coinche
 func (s *GameService) createDeck() []models.Card {
 	suits := []string{"hearts", "diamonds", "clubs", "spades"}
 	ranks := []string{"7", "8", "9", "10", "J", "Q", "K", "A"}
@@ -150,9 +135,9 @@ func (s *GameService) createDeck() []models.Card {
 	for _, suit := range suits {
 		for _, rank := range ranks {
 			deck = append(deck, models.Card{
-				Suit: suit,
-				Rank: rank,
-				Value: s.getCardValue(rank, suit),
+				Suit:  suit,
+				Rank:  rank,
+				Value: s.getCardValue(rank, suit, ""), // Non-trump value initially
 			})
 		}
 	}
@@ -169,10 +154,9 @@ func (s *GameService) shuffleDeck(deck []models.Card) {
 	}
 }
 
-// getCardValue returns the value of a card for game logic
-func (s *GameService) getCardValue(rank, suit string) int {
-	// In belote/coinche, values can vary depending on trump
-	// This is the non-trump value
+// getCardValue returns the value of a card for non-trump situations
+func (s *GameService) getCardValue(rank, suit, trumpSuit string) int {
+	// Non-trump values
 	values := map[string]int{
 		"7": 0,
 		"8": 0, 
@@ -187,25 +171,27 @@ func (s *GameService) getCardValue(rank, suit string) int {
 	return values[rank]
 }
 
-// getTrumpValue returns the value of a card when it's a trump
+// getTrumpValue returns the value of a card for trump situations
 func (s *GameService) getTrumpValue(rank string) int {
-	trumpValues := map[string]int{
+	// Trump values
+	values := map[string]int{
 		"7": 0,
 		"8": 0,
-		"9": 14, // 9 becomes stronger in trump
+		"9": 14,  // 9 becomes stronger in trump
 		"10": 10,
-		"J": 20, // Jack becomes strongest in trump
+		"J": 20,  // Jack becomes strongest in trump
 		"Q": 3,
 		"K": 4,
 		"A": 11,
 	}
 	
-	return trumpValues[rank]
+	return values[rank]
 }
 
 // dealWithPattern323 deals cards in 3-2-3 distribution
 func (s *GameService) dealWithPattern323(game *models.Game, deck []models.Card, startIdx int) int {
 	currentIdx := startIdx
+	
 	// First deal 3 cards to each player
 	for i := 0; i < 3; i++ {
 		for j := range game.Players {
@@ -239,6 +225,7 @@ func (s *GameService) dealWithPattern323(game *models.Game, deck []models.Card, 
 // dealWithPattern233 deals cards in 2-3-3 distribution
 func (s *GameService) dealWithPattern233(game *models.Game, deck []models.Card, startIdx int) int {
 	currentIdx := startIdx
+	
 	// First deal 2 cards to each player
 	for i := 0; i < 2; i++ {
 		for j := range game.Players {
@@ -272,6 +259,7 @@ func (s *GameService) dealWithPattern233(game *models.Game, deck []models.Card, 
 // dealWithPattern332 deals cards in 3-3-2 distribution
 func (s *GameService) dealWithPattern332(game *models.Game, deck []models.Card, startIdx int) int {
 	currentIdx := startIdx
+	
 	// First deal 3 cards to each player
 	for i := 0; i < 3; i++ {
 		for j := range game.Players {
@@ -322,7 +310,7 @@ func (s *GameService) PlayCard(gameID, userID uint, card models.Card) error {
 		return errors.New("no active round found")
 	}
 
-	// Find the player
+	// Find the current player
 	var currentPlayer *models.GamePlayer
 	for i := range game.Players {
 		if game.Players[i].UserID == userID {
@@ -350,14 +338,14 @@ func (s *GameService) PlayCard(gameID, userID uint, card models.Card) error {
 		return errors.New("player does not have this card")
 	}
 	
-	// Update player's hand - serialize before saving
+	// Update player's hand and serialize
+	currentPlayer.Hand = remainingCards
 	serializedHand, err := json.Marshal(remainingCards)
 	if err != nil {
 		return err
 	}
 	
-	result := s.DB.Model(&models.GamePlayer{}).
-		Where("id = ?", currentPlayer.ID).
+	result := s.DB.Model(currentPlayer).
 		Update("hand", string(serializedHand))
 	if result.Error != nil {
 		return result.Error
@@ -381,7 +369,6 @@ func (s *GameService) PlayCard(gameID, userID uint, card models.Card) error {
 		lastTrick := &currentRound.Tricks[len(currentRound.Tricks)-1]
 		if len(lastTrick.PlayedCards) < 4 {
 			lastTrick.PlayedCards = append(lastTrick.PlayedCards, card)
-			// Update the trick in database
 			if err := s.DB.Save(lastTrick).Error; err != nil {
 				return err
 			}

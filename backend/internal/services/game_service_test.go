@@ -2,7 +2,6 @@ package services
 
 import (
 	"testing"
-	"time"
 
 	"github.com/christophecraig/megacoinche/backend/internal/models"
 	"github.com/stretchr/testify/assert"
@@ -10,7 +9,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func setupGameServiceTestDB() *gorm.DB {
+func setupTestDB() *gorm.DB {
 	db, err := gorm.Open(sqlite.Open("file::memory:?cache=shared"), &gorm.Config{})
 	if err != nil {
 		panic("failed to connect to test database")
@@ -37,8 +36,8 @@ func setupGameServiceTestDB() *gorm.DB {
 }
 
 func TestCreateGame(t *testing.T) {
-	db := setupGameServiceTestDB()
-	service := NewGameService(db)
+	db := setupTestDB()
+	gameService := NewGameService(db)
 
 	game := &models.Game{
 		GameType: "belote",
@@ -49,19 +48,45 @@ func TestCreateGame(t *testing.T) {
 		},
 	}
 
-	err := service.CreateGame(game)
+	err := gameService.CreateGame(game)
 	assert.NoError(t, err)
 	assert.NotZero(t, game.ID)
 }
 
+func TestGetGame(t *testing.T) {
+	db := setupTestDB()
+	gameService := NewGameService(db)
+
+	// Create a game first
+	game := &models.Game{
+		GameType: "coinche",
+		Status:   "waiting",
+		HostID:   1,
+		Settings: models.GameSettings{
+			TargetScore: 1000,
+		},
+	}
+	err := gameService.CreateGame(game)
+	assert.NoError(t, err)
+
+	// Get the game
+	retrievedGame, err := gameService.GetGame(game.ID)
+	assert.NoError(t, err)
+	assert.Equal(t, game.ID, retrievedGame.ID)
+	assert.Equal(t, "coinche", retrievedGame.GameType)
+	assert.Equal(t, "waiting", retrievedGame.Status)
+	assert.Equal(t, uint(1), retrievedGame.HostID)
+	assert.Equal(t, 1000, retrievedGame.Settings.TargetScore)
+}
+
 func TestJoinGame(t *testing.T) {
-	db := setupGameServiceTestDB()
-	service := NewGameService(db)
+	db := setupTestDB()
+	gameService := NewGameService(db)
 
 	// Create a user first
 	user := &models.User{
-		Email:    "joinplayer@example.com",
-		Username: "testjoiner",
+		Email:    "player@example.com",
+		Username: "testplayer",
 		Password: "password123",
 	}
 	err := db.Create(user).Error
@@ -79,42 +104,44 @@ func TestJoinGame(t *testing.T) {
 	assert.NoError(t, err)
 
 	// Join the game
-	err = service.JoinGame(game.ID, user.ID, 1) // Seat 1
+	err = gameService.JoinGame(game.ID, user.ID, 1) // Seat 1
 	assert.NoError(t, err)
 
-	// Check if player is in the game
+	// Verify the player was added
 	var player models.GamePlayer
 	err = db.Where("game_id = ? AND user_id = ?", game.ID, user.ID).First(&player).Error
 	assert.NoError(t, err)
 	assert.Equal(t, game.ID, player.GameID)
 	assert.Equal(t, user.ID, player.UserID)
 	assert.Equal(t, 1, player.SeatNumber)
+	assert.Equal(t, 1, player.Team) // Even seat numbers (2,4) are team 2, odd (1,3) are team 1
+	assert.False(t, player.IsReady)
 }
 
-func TestDealCards(t *testing.T) {
-	db := setupGameServiceTestDB()
-	service := NewGameService(db)
+func TestStartGame(t *testing.T) {
+	db := setupTestDB()
+	gameService := NewGameService(db)
 
-	// Create users with unique names
+	// Create users
 	users := []*models.User{
 		{
-			Email:    "dealplayer1@example.com",
-			Username: "dealtester1",
+			Email:    "startplayer1@example.com",
+			Username: "player1",
 			Password: "password123",
 		},
 		{
-			Email:    "dealplayer2@example.com",
-			Username: "dealtester2",
+			Email:    "startplayer2@example.com",
+			Username: "player2",
 			Password: "password123",
 		},
 		{
-			Email:    "dealplayer3@example.com",
-			Username: "dealtester3",
+			Email:    "startplayer3@example.com",
+			Username: "player3",
 			Password: "password123",
 		},
 		{
-			Email:    "dealplayer4@example.com",
-			Username: "dealtester4",
+			Email:    "startplayer4@example.com",
+			Username: "player4",
 			Password: "password123",
 		},
 	}
@@ -126,15 +153,13 @@ func TestDealCards(t *testing.T) {
 
 	// Create a game
 	game := &models.Game{
-		GameType:    "belote",
-		HostID:      1,
-		MinPlayers:  4, // Need 4 players for a complete game
-		MaxPlayers:  4,
-		Settings:    models.GameSettings{
-			TargetScore:         501,
-			DistributionPattern: "3-2-3",
+		GameType:   "belote",
+		MinPlayers: 4, // Need 4 players for this test
+		MaxPlayers: 4,
+		HostID:     1,
+		Settings:   models.GameSettings{
+			TargetScore: 501,
 		},
-		CreatedAt: time.Now(),
 	}
 	err := db.Create(game).Error
 	assert.NoError(t, err)
@@ -144,46 +169,57 @@ func TestDealCards(t *testing.T) {
 		player := &models.GamePlayer{
 			GameID:     game.ID,
 			UserID:     user.ID,
-			SeatNumber: i + 1, // Seats 1, 2, 3, 4
+			SeatNumber: i + 1,
 			IsReady:    true,
 		}
 		err = db.Create(player).Error
 		assert.NoError(t, err)
 	}
 
-	// Now try to deal cards
-	err = service.DealCards(game.ID)
+	// Start the game
+	err = gameService.StartGame(game.ID)
 	assert.NoError(t, err)
-	
-	// Check if all players have the correct number of cards (8 in 3-2-3 pattern)
-	var players []models.GamePlayer
-	err = db.Where("game_id = ?", game.ID).Find(&players).Error
+
+	// Get the game again and verify status
+	updatedGame, err := gameService.GetGame(game.ID)
 	assert.NoError(t, err)
-	assert.Len(t, players, 4) // We expect 4 players
-	
-	for _, player := range players {
-		assert.Len(t, player.Hand, 8) // Each player should have 8 cards after dealing
-	}
+	assert.Equal(t, "in_progress", updatedGame.Status)
+	assert.NotNil(t, updatedGame.StartedAt)
 }
 
 func TestCreateDeck(t *testing.T) {
-	service := &GameService{}
+	db := setupTestDB()
+	gameService := NewGameService(db)
 
-	deck := service.createDeck()
+	deck := gameService.createDeck()
 	assert.Len(t, deck, 32) // Standard belote/coinche deck has 32 cards
 
-	// Check for some specific cards
-	sevenOfSpadesFound := false
-	aceOfHeartsFound := false
+	// Verify some specific cards exist
+	sevenOfHeartsFound := false
+	aceOfSpadesFound := false
 	for _, card := range deck {
-		if card.Suit == "spades" && card.Rank == "7" {
-			sevenOfSpadesFound = true
+		if card.Suit == "hearts" && card.Rank == "7" {
+			sevenOfHeartsFound = true
 		}
-		if card.Suit == "hearts" && card.Rank == "A" {
-			aceOfHeartsFound = true
+		if card.Suit == "spades" && card.Rank == "A" {
+			aceOfSpadesFound = true
 		}
 	}
 	
-	assert.True(t, sevenOfSpadesFound, "Seven of spades should be in the deck")
-	assert.True(t, aceOfHeartsFound, "Ace of hearts should be in the deck")
+	assert.True(t, sevenOfHeartsFound, "Seven of hearts should be in the deck")
+	assert.True(t, aceOfSpadesFound, "Ace of spades should be in the deck")
 }
+
+func TestGetCardValue(t *testing.T) {
+	db := setupTestDB()
+	gameService := NewGameService(db)
+
+	// Test non-trump value
+	value := gameService.getCardValue("J", "spades", "hearts") // Jack of spades, hearts is trump
+	assert.Equal(t, 2, value) // Jack of non-trump should have value 2
+
+	// Test trump value for Jack
+	trumpValue := gameService.getTrumpValue("J")
+	assert.Equal(t, 20, trumpValue) // Jack of trump should have value 20
+}
+

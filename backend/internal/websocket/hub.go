@@ -1,13 +1,6 @@
 package websocket
 
 import (
-	encoding/json
-	"github.com/gorilla/websocket"
-)
-
-const (
-	// Time allowed to write a message to the peer
-	writeWait = 10 * time.Second
 
 	// Time allowed to read the next pong message from the peer
 	pongWait = 60 * time.Second
