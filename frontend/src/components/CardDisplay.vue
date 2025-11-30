@@ -1,16 +1,17 @@
 <template>
-  <div class=.card-display" 
-       :class="{ 'selected': isSelected, 'face-down': isFaceDown }" 
-       @click="handleClick"
-       :style="{ width: width, height: height }">
-    <img v-if="!isFaceDown" 
-         :src="cardSrc" 
-         :alt="card.rank + ' of ' + card.suit" 
-         class="card-image" />
-    <img v-else 
-         :src="cardBackSrc" 
-         alt="Card back" 
-         class="card-image" />
+  <div
+    class="card-display"
+    :class="{ selected: isSelected, 'face-down': isFaceDown }"
+    @click="handleClick"
+    :style="{ width: width, height: height }"
+  >
+    <img
+      v-if="!isFaceDown"
+      :src="cardSrc"
+      :alt="card.rank + ' of ' + card.suit"
+      class="card-image"
+    />
+    <img v-else :src="cardBackSrc" alt="Card back" class="card-image" />
   </div>
 </template>
 
@@ -149,7 +150,7 @@ export default {
           'A': CardASpades
         }
       }
-      
+
       return cardMap[this.card.suit][this.card.rank]
     }
   },
@@ -178,7 +179,7 @@ export default {
 
 .card-display.selected {
   transform: translateY(-10px);
-  outline: 2px solid #4CAF50;
+  outline: 2px solid #4caf50;
   outline-offset: 2px;
 }
 
@@ -187,6 +188,6 @@ export default {
   height: 100%;
   object-fit: contain;
   border-radius: 6px;
-  box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
 }
 </style>
